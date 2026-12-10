@@ -1,0 +1,7 @@
+version: 1
+review:
+  paths:
+    - '**/*.dart'
+    - '**/*.yaml'
+    - '**/*.md'
+    - '**/*.json'

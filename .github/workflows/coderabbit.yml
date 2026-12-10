@@ -1,0 +1,25 @@
+name: CodeRabbit Review
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Install CodeRabbit CLI
+        run: pip install coderabbit
+
+      - name: Run CodeRabbit review
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          coderabbit review --pr ${{ github.event.pull_request.html_url }} --token $GITHUB_TOKEN
