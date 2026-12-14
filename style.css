@@ -663,7 +663,7 @@ p { color: var(--fg-secondary); font-size: 1rem; line-height: 1.7; }
   transition: transform var(--duration-normal) var(--ease-out);
 }
 
-.faq-item.active .faq-chevron { transform: rotate(180deg); }
+.faq-item[open] .faq-chevron { transform: rotate(180deg); }
 
 .faq-answer {
   max-height: 0; overflow: hidden;
@@ -671,7 +671,7 @@ p { color: var(--fg-secondary); font-size: 1rem; line-height: 1.7; }
   color: var(--fg-secondary); font-size: 0.95rem; line-height: 1.7;
 }
 
-.faq-item.active .faq-answer {
+.faq-item[open] .faq-answer {
   max-height: 500px;
   padding: 0 1.5rem 1.25rem;
 }

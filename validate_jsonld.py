@@ -6,7 +6,7 @@ with open('index.html', 'r', encoding='utf-8') as f:
     content = f.read()
 
 # Find all script type=application/ld+json blocks
-pattern = r'<script type="application/ld\+json">\s*(\{.*?\})\s*</script>'
+pattern = r'<script type="application/ld\+json">(.*?)</script>'
 scripts = re.findall(pattern, content, re.DOTALL)
 for i, script in enumerate(scripts):
     try:

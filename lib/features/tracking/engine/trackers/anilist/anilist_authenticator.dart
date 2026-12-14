@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import 'package:shonenx/core/network/auth/authenticator.dart';
 import 'package:shonenx/core/network/http_client.dart';
@@ -14,7 +15,7 @@ class AnilistAuthenticator implements Authenticator {
   AnilistAuthenticator({this.customCredentials});
 
   static final HTTP _http = HTTP();
-  static final _isDesktop = Platform.isWindows || Platform.isLinux;
+  static final _isDesktop = !kIsWeb && (Platform.isWindows || Platform.isLinux);
 
   String get _clientId =>
       customCredentials?.clientId ??

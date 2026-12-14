@@ -232,8 +232,8 @@ function triggerDirectDownload(assetKey) {
   const asset = RELEASE_ASSETS[assetKey];
   if (!asset) return;
 
-  // Substitute current release tag dynamically if tag was updated from GitHub API
-  const fileName = asset.name.replace(/v\d+\.\d+\.\d+(-[a-zA-Z0-9]+)?/g, currentTag);
+  // Substitute the hardcoded version prefix with the live release tag, preserving the platform suffix
+  const fileName = asset.name.split(FALLBACK_VERSION).join(currentTag);
 
   // Compute direct release URL
   // Format: https://github.com/{owner}/{repo}/releases/download/{tag}/{filename}
