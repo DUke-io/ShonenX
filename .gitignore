@@ -96,3 +96,6 @@ android/app/build/
 # Allow root website script
 !main.js
 *.zip
+
+# Playwright test artifacts
+.playwright-mcp/
