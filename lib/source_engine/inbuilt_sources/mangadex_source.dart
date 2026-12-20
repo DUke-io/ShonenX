@@ -13,8 +13,24 @@ class MangaDexSource implements MangaSource {
   static const String defaultApiUrl = 'https://api.mangadex.org';
   static const String defaultCoverUrl = 'https://uploads.mangadex.org/covers';
 
-  final http.Client _client = http.Client();
+  MangaDexSource([http.Client? client])
+      : _client = client ?? http.Client(),
+        _ownsClient = client == null;
+
+  final http.Client _client;
+  final bool _ownsClient;
+  bool _disposed = false;
   final ScopedLogger _log = AppLogger.scope('MangaDexSource');
+
+  /// Closes the underlying [http.Client] and releases cached data.
+  /// Idempotent: subsequent calls are no-ops.
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    _searchCache.clear();
+    _chaptersCache.clear();
+    if (_ownsClient) _client.close();
+  }
 
   static const Map<String, String> _headers = {
     'User-Agent': 'KuroX-MangaReader/1.0 (https://github.com/Zcross091/KuroX)',
@@ -124,24 +140,23 @@ class MangaDexSource implements MangaSource {
       );
 
       final res = await _client.get(uri, headers: _headers);
-      if (res.statusCode == 200) {
-        final json = jsonDecode(res.body) as Map<String, dynamic>;
-        final data = json['data'];
-        final parsed = _parseMangaItem(data);
-        if (parsed != null) return parsed;
+      if (res.statusCode != 200) {
+        throw Exception(
+          'MangaDex getDetails failed for $providerId: HTTP ${res.statusCode}',
+        );
       }
+      final json = jsonDecode(res.body) as Map<String, dynamic>;
+      final parsed = _parseMangaItem(json['data']);
+      if (parsed == null) {
+        throw Exception(
+          'MangaDex getDetails returned unparseable data for $providerId',
+        );
+      }
+      return parsed;
     } catch (e) {
       _log.warning('MangaDex getDetails failed: $e');
+      rethrow;
     }
-
-    return UnifiedMedia(
-      id: providerId,
-      title: const MediaTitle(english: 'Manga'),
-      type: MediaType.MANGA,
-      sourceId: sourceInfo.id,
-      sourceName: sourceInfo.name,
-      providerId: providerId,
-    );
   }
 
   @override

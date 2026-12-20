@@ -254,6 +254,7 @@ class _ReaderPageViewState extends State<ReaderPageView>
                   if (mounted) setState(() {});
                 }
                 if (wasSingleTap && _zoom.recordTapUp(event.localPosition)) {
+                  _zoom.markTapConsumed(event.pointer);
                   _handleDoubleTap(event.localPosition);
                 }
               },

@@ -476,6 +476,7 @@ class ReaderWebtoonViewState extends State<ReaderWebtoonView>
                 );
                 if (pinchEnded && mounted) setState(() {});
                 if (wasSingleTap && _zoom.recordTapUp(event.localPosition)) {
+                  _zoom.markTapConsumed(event.pointer);
                   _handleDoubleTap(event.localPosition);
                 }
               },

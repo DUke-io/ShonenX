@@ -14,8 +14,8 @@ final inbuiltAnimeSourcesProvider = Provider<List<AnimeSource>>((ref) {
 }, name: 'inbuiltAnimeSourcesProvider');
 
 final inbuiltMangaSourcesProvider = Provider<List<MangaSource>>((ref) {
-  return [
-    MangaDexSource(),
-  ];
+  final source = MangaDexSource();
+  ref.onDispose(source.dispose);
+  return [source];
 }, name: 'inbuiltMangaSourcesProvider');
 

@@ -21,17 +21,27 @@ class MangaSourceAdapter extends BaseSourceAdapter implements MangaSource {
 
       methodLog.d('chapters=${detail.episodes?.length ?? 0}');
 
-      return (detail.episodes ?? [])
-          .map(
-            (e) => UnifiedChapter(
-              id: '${e.url ?? ''}|${e.episodeNumber}',
-              title: e.name,
-              number: double.tryParse(e.episodeNumber) ?? 0.0,
-              scanlator: e.scanlator,
-              uploadDate: e.dateUpload,
-            ),
-          )
-          .toList();
+      final episodes = detail.episodes ?? [];
+      // Non-numeric labels ("Prologue", "One-shot", "Extra 1") must not all
+      // collapse to 0.0: downstream code dedupes/sorts by number, so give
+      // them distinct numbers interpolated between their numeric neighbours
+      // in source order. The raw label stays in the id and, when the
+      // extension provides no name, is used as the display title.
+      final numbers = _resolveChapterNumbers([
+        for (final e in episodes) e.episodeNumber,
+      ]);
+      return [
+        for (var i = 0; i < episodes.length; i++)
+          UnifiedChapter(
+            id: '${episodes[i].url ?? ''}|${episodes[i].episodeNumber}',
+            title: (episodes[i].name?.isNotEmpty ?? false)
+                ? episodes[i].name
+                : episodes[i].episodeNumber,
+            number: numbers[i],
+            scanlator: episodes[i].scanlator,
+            uploadDate: episodes[i].dateUpload,
+          ),
+      ];
     } catch (e, st) {
       methodLog.e('getChapters failed', e, st);
       final err = e.toString().toLowerCase();
@@ -43,6 +53,67 @@ class MangaSourceAdapter extends BaseSourceAdapter implements MangaSource {
       }
       return [];
     }
+  }
+
+  /// Resolves episode labels to sortable numbers without collapsing specials.
+  ///
+  /// Numeric labels parse as-is. A run of non-numeric labels gets distinct
+  /// values interpolated between the surrounding numeric chapters (or just
+  /// outside them at the ends), preserving source ordering. With no numeric
+  /// neighbours at all, source position is used.
+  static List<double> _resolveChapterNumbers(List<String> labels) {
+    final parsed = labels.map(double.tryParse).toList();
+    final result = List<double>.filled(labels.length, 0);
+    var i = 0;
+    while (i < labels.length) {
+      final direct = parsed[i];
+      if (direct != null) {
+        result[i] = direct;
+        i++;
+        continue;
+      }
+      var j = i;
+      while (j < labels.length && parsed[j] == null) {
+        j++;
+      }
+      final prev = i > 0 ? parsed[i - 1] : null;
+      final next = j < labels.length ? parsed[j] : null;
+      final runLength = j - i;
+      for (var k = 0; k < runLength; k++) {
+        result[i + k] = _syntheticNumber(
+          prev: prev,
+          next: next,
+          positionInRun: k,
+          runLength: runLength,
+          index: i + k,
+        );
+      }
+      i = j;
+    }
+    return result;
+  }
+
+  static double _syntheticNumber({
+    required double? prev,
+    required double? next,
+    required int positionInRun,
+    required int runLength,
+    required int index,
+  }) {
+    const step = 0.001;
+    if (prev != null && next != null) {
+      if (next > prev) {
+        return prev + (next - prev) * (positionInRun + 1) / (runLength + 1);
+      }
+      return prev + (positionInRun + 1) * step;
+    }
+    if (next != null) {
+      return next - (runLength - positionInRun) * step;
+    }
+    if (prev != null) {
+      return prev + (positionInRun + 1) * step;
+    }
+    return index + 1.0;
   }
 
   @override

@@ -43,6 +43,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   GlobalKey<ReaderWebtoonViewState> _webtoonKey = GlobalKey();
 
   Offset? _pointerDownPos;
+  final Set<int> _activePointers = {};
 
   @override
   void initState() {
@@ -394,8 +395,30 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
             child: KeyboardListener(
               focusNode: _focusNode,
               child: Listener(
-                onPointerDown: (e) => _pointerDownPos = e.position,
-                onPointerUp: (e) => _handleTap(e, prefs, state),
+                behavior: HitTestBehavior.opaque,
+                onPointerDown: (e) {
+                  _activePointers.add(e.pointer);
+                  // A second finger starts a pinch in the inner view; this
+                  // gesture must not also be treated as a tap on release.
+                  _pointerDownPos =
+                      _activePointers.length == 1 ? e.position : null;
+                },
+                onPointerUp: (e) {
+                  final wasSinglePointer = _activePointers.length == 1;
+                  _activePointers.remove(e.pointer);
+                  if (!wasSinglePointer) {
+                    _pointerDownPos = null;
+                    // Still consume a pending double-tap flag so it cannot
+                    // suppress an unrelated later tap.
+                    _zoomController.consumeDoubleTapUp();
+                    return;
+                  }
+                  _handleTap(e, prefs, state);
+                },
+                onPointerCancel: (e) {
+                  _activePointers.remove(e.pointer);
+                  _pointerDownPos = null;
+                },
                 child: state.pages.when(
                   data: (pages) =>
                       _buildReaderView(pages, prefs, themeInfo, state),
@@ -655,9 +678,22 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     ReaderPrefState prefs,
     ReaderState state,
   ) {
+    // Inner reader view already consumed this pointer-up as a double-tap zoom.
+    if (_zoomController.consumeTap(event.pointer)) return;
     if (_pointerDownPos == null) return;
 
+    // The inner ReaderPageView/ReaderWebtoonView Listener receives this same
+    // pointer-up first (innermost listener in the hit-test path) and records
+    // it via ReaderZoomController.recordTapUp. If that up completed a
+    // double-tap, the inner view already handled it as zoom — do not also
+    // turn the page / toggle the overlay for the same tap.
+    if (_zoomController.consumeDoubleTapUp()) {
+      _pointerDownPos = null;
+      return;
+    }
+
     final distance = (event.position - _pointerDownPos!).distance;
+    _pointerDownPos = null;
     if (distance >= 10) return;
 
     final width = MediaQuery.of(context).size.width;

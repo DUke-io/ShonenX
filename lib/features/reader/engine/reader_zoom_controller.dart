@@ -16,6 +16,18 @@ class ReaderZoomController extends ChangeNotifier {
   Offset _pan = Offset.zero;
   DateTime? _lastTapUpTime;
   Offset? _lastTapUpPos;
+  bool _pendingDoubleTapUp = false;
+
+  /// True once, for the [recordTapUp] call that completed a double-tap.
+  /// Ancestor `Listener`s (which receive the same pointer-up as the inner
+  /// zoom listener — `Listener` does not participate in the gesture arena)
+  /// must consume this instead of also handling that up as a single tap.
+  bool consumeDoubleTapUp() {
+    final pending = _pendingDoubleTapUp;
+    _pendingDoubleTapUp = false;
+    return pending;
+  }
+  int? _consumedTapPointer;
 
   ReaderZoomController({
     this.minScale = 1.0,
@@ -54,6 +66,7 @@ class ReaderZoomController extends ChangeNotifier {
   /// Used instead of `GestureDetector.onDoubleTap` so `TapGestureRecognizer`
   /// in parent widgets does not wait [kDoubleTapTimeout] before firing.
   bool recordTapUp(Offset localPosition) {
+    _pendingDoubleTapUp = false;
     final now = DateTime.now();
     final prevTime = _lastTapUpTime;
     final prevPos = _lastTapUpPos;
@@ -63,10 +76,25 @@ class ReaderZoomController extends ChangeNotifier {
         (localPosition - prevPos).distance <= kDoubleTapSlop) {
       _lastTapUpTime = null;
       _lastTapUpPos = null;
+      _pendingDoubleTapUp = true;
       return true;
     }
     _lastTapUpTime = now;
     _lastTapUpPos = localPosition;
+    return false;
+  }
+
+  /// Marks [pointer] as consumed by a double-tap zoom so an ancestor
+  /// `Listener` (which receives the same bubbling pointer-up) can skip
+  /// its tap handling for that pointer.
+  void markTapConsumed(int pointer) => _consumedTapPointer = pointer;
+
+  /// Returns true (once) if [pointer] was marked consumed, clearing it.
+  bool consumeTap(int pointer) {
+    if (_consumedTapPointer == pointer) {
+      _consumedTapPointer = null;
+      return true;
+    }
     return false;
   }
 
